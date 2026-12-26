@@ -27,7 +27,6 @@ const DONO      = String(process.env.TG_CHAT_ID || '').trim();
 const AUTO      = process.env.AUTO_TRANSCREVER !== '0';   // aceita midia sem /trans antes
 const BLOCO_S   = Number(process.env.BLOCO_SEGUNDOS || 1500);
 const TETO_OPENAI = 24 * 1024 * 1024;                     // limite real: 25 MB por request
-const CFG_ARQ   = path.join(estado.RAIZ, 'config.json');
 // Pasta de entrada da pagina de upload (upload.js): arquivo que cai aqui e
 // transcrito como se tivesse chegado pelo chat, e a resposta vai pro dono.
 const INBOX     = path.join(estado.RAIZ, 'inbox');
@@ -38,9 +37,7 @@ let offset = 0;
 const armado = new Set();      // chats que mandaram /trans e ainda nao mandaram o arquivo
 const ocupado = new Set();     // um trabalho por chat de cada vez
 
-const cfg = () => { try { return JSON.parse(fs.readFileSync(CFG_ARQ, 'utf8')); } catch { return {}; } };
-const salvarCfg = (o) => fs.writeFileSync(CFG_ARQ, JSON.stringify({ ...cfg(), ...o }, null, 1));
-const modeloAtual = () => cfg().modelo || openai.MODELO_RAPIDO;
+const modeloAtual = () => openai.MODELO_RAPIDO;
 
 // ── o que veio na mensagem ────────────────────────────────────────────────
 function acharMidia(m) {
@@ -72,7 +69,7 @@ Botoes pra: resumo, legenda de Reels com 5 hashtags de SEO, legenda .srt com mar
 
 <b>Comandos</b>
 /trans — arma o proximo arquivo
-/modelo — escolhe o motor de transcricao
+/modelo — mostra o motor de transcricao
 /gastos — quanto ja custou (dia, mes, total)
 /ajuda — isto aqui
 
@@ -91,7 +88,7 @@ async function transcreverArquivo(caminho, info, comTempos = false) {
     : [{ caminho, offset: 0 }];
 
   for (const p of lista) {
-    const r = await openai.transcrever({ arquivo: p.caminho, comTempos, offset: p.offset, modelo: modeloAtual() });
+    const r = await openai.transcrever({ arquivo: p.caminho, comTempos, offset: p.offset, segundos: grande ? BLOCO_S : info.duracao });
     texto += (texto ? '\n\n' : '') + r.texto;
     segmentos = segmentos.concat(r.segmentos);
     custos.push(r.custo);
@@ -109,10 +106,10 @@ async function transcreverArquivo(caminho, info, comTempos = false) {
 // Gastos e modelo sao do sistema, nao deste trabalho: viraram comando.
 // O rotulo carrega o estado — "(pronto)" significa que reenviar nao cobra de
 // novo — e carrega o preco quando a acao gasta de verdade (so o .srt gasta,
-// porque exige re-transcricao no whisper-1).
+// porque exige transcrever de novo, bloco a bloco).
 function tecladoJob(job) {
   const prontoSRT = !!job.segmentos?.length;
-  const precoSRT  = precos.fmtBRL((job.arquivo.duracao / 60) * 0.006);
+  const precoSRT  = precos.fmtBRL((job.arquivo.duracao / 60) * 2 * precos.TABELA['gpt-transcribe'].por_minuto);
   const rotulo = (feito, nome) => (feito ? `${nome} (pronto)` : nome);
   return [
     [{ text: rotulo(!!job.resumo, 'Resumo'), callback_data: `r:${job.id}` },
@@ -306,9 +303,8 @@ async function botao(q) {
   const [acao, id] = String(q.data || '').split(':');
 
   if (acao === 'm') {
-    salvarCfg({ modelo: id });
-    await tg.responderBotao(q.id, 'Motor trocado');
-    return tg.enviar(chat, `Motor de transcricao agora: <code>${tg.esc(id)}</code>`);
+    // botao de mensagem antiga: a escolha de motor saiu
+    return tg.responderBotao(q.id, `Agora o motor e um so: ${modeloAtual()}`, true);
   }
 
   // Acoes do TRABALHO
@@ -331,7 +327,7 @@ async function botao(q) {
       if (!job.segmentos?.length) {
         if (!job.audio || !fs.existsSync(job.audio))
           return tg.enviar(chat, 'O audio desse trabalho ja foi apagado. Reenvia o arquivo que eu gero a legenda.');
-        await tg.enviar(chat, 'Marcacao de tempo so sai do whisper-1 — transcrevendo de novo por ele.');
+        await tg.enviar(chat, 'Transcrevendo de novo em blocos curtos, para marcar o tempo de cada fala.');
         const w = await transcreverArquivo(job.audio, { bytes: job.arquivo.bytesOpus, duracao: job.arquivo.duracao }, true);
         estado.anotarGasto(w.usd, 'srt');
         job.segmentos = w.segmentos;
@@ -398,12 +394,7 @@ async function mensagem(m) {
   if (/^\/id/i.test(texto))     return tg.enviar(chat, `chat id: <code>${chat}</code>`);
   if (/^\/gastos/i.test(texto)) return mostrarGastos(chat);
   if (/^\/modelo/i.test(texto)) {
-    return tg.enviar(chat, `Motor atual: <code>${tg.esc(modeloAtual())}</code>\n\n<b>gpt-4o-transcribe</b> — melhor em portugues falado (padrao)\n<b>gpt-4o-mini-transcribe</b> — metade do preco\n<b>whisper-1</b> — o unico com marcacao de tempo pro .srt`,
-      { teclado: [
-        [{ text: 'gpt-4o-transcribe', callback_data: 'm:gpt-4o-transcribe' }],
-        [{ text: 'gpt-4o-mini-transcribe', callback_data: 'm:gpt-4o-mini-transcribe' }],
-        [{ text: 'whisper-1 (com tempos)', callback_data: 'm:whisper-1' }],
-      ] });
+    return tg.enviar(chat, `Motor: <code>${tg.esc(modeloAtual())}</code>. E o unico: a OpenAI desliga os anteriores em 26/02/2027.`);
   }
   if (/^\/trans/i.test(texto) && !acharMidia(m)) {
     armado.add(chat);
@@ -414,7 +405,6 @@ async function mensagem(m) {
   if (midia) {
     if (!AUTO && !armado.has(chat) && !/^\/trans/i.test(texto))
       return tg.enviar(chat, 'Manda /trans antes do arquivo.');
-    if (/\/srt/i.test(texto)) salvarCfg({ modelo: 'whisper-1' });   // ja sai com tempos
     return processar(chat, m, { tipo: 'telegram', info: midia });
   }
 

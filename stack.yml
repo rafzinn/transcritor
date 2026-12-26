@@ -35,7 +35,7 @@ services:
       - interna
     environment:
       - TG_CHAT_ID=${TG_CHAT_ID:?defina no .env}   # so este chat fala com o bot
-      - MODELO_TRANSCRICAO=gpt-4o-transcribe
+      - MODELO_TRANSCRICAO=gpt-transcribe
       - MODELO_TEXTO=gpt-5.6-luna
       - USD_BRL=5.40                # cambio de referencia do relatorio de custo
       - BLOCO_SEGUNDOS=1500         # fatia audio a cada 25 min (teto de 25 MB da OpenAI)

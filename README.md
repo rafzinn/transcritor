@@ -195,7 +195,7 @@ Quatro regras sustentam isso:
 1. **Nunca cobrar duas vezes.** Resumo e Reels ficam guardados no job. Reclicar
    reentrega de graça, e o rótulo passa a `Resumo (pronto)`.
 2. **O rótulo carrega o preço quando a ação gasta.** Só o `.srt` gasta — exige
-   re-transcrição no `whisper-1`, o único modelo que devolve marcação de tempo.
+   uma segunda passada em blocos curtos, de onde sai a marcação de tempo.
    O valor é calculado da duração real daquele áudio.
 3. **O painel se repinta no lugar.** `editMessageReplyMarkup` na própria
    mensagem: nada de cascata, nada de botão que mente sobre o estado.
@@ -240,7 +240,7 @@ Medições reais deste projeto, com `gpt-4o-transcribe` e `gpt-4.1-mini`:
 | Vídeo de 29,7 MB | 122 s | US$ 0,0089 | R$ 0,048 |
 | Resumo | — | US$ 0,00027 | R$ 0,0015 |
 | Legenda de Reels | — | US$ 0,00047 | R$ 0,0025 |
-| Legenda `.srt` (whisper-1) | por minuto | US$ 0,006/min | R$ 0,032/min |
+| Legenda `.srt` (duas passadas) | por minuto | US$ 0,009/min | R$ 0,049/min |
 
 Uma hora de vídeo transcrita custa cerca de **US$ 0,34**. A tabela de preços vive
 em um só arquivo, [`lib/precos.js`](lib/precos.js) — não há preço espalhado pelo
@@ -295,7 +295,7 @@ Tudo por variável de ambiente, no `stack.yml`:
 | Variável | Padrão | Para que serve |
 |---|---|---|
 | `TG_CHAT_ID` | — (obrigatória) | Único chat autorizado. Qualquer outro é ignorado em silêncio |
-| `MODELO_TRANSCRICAO` | `gpt-4o-transcribe` | Motor padrão. `/modelo` troca em runtime |
+| `MODELO_TRANSCRICAO` | `gpt-transcribe` | Motor de transcrição |
 | `MODELO_TEXTO` | `gpt-5.6-luna` | Usado por resumo e Reels |
 | `USD_BRL` | `5.40` | Câmbio de referência do relatório |
 | `BLOCO_SEGUNDOS` | `1500` | Fatia o áudio a cada 25 min |

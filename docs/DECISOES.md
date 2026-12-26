@@ -39,20 +39,16 @@ faixa dupla e o de codec exótico. Um caminho só é mais fácil de manter que d
 
 ---
 
-## 3. `gpt-4o-transcribe` como padrão, `whisper-1` apenas para `.srt`
+## 3. `gpt-transcribe` para tudo; tempo do `.srt` pelo corte nas pausas
 
-**Decisão.** Transcrição padrão no `gpt-4o-transcribe`; o `.srt` re-transcreve no
-`whisper-1`.
+**Decisão (26/12/2026).** Um motor só. O `.srt` roda duas passadas: o áudio inteiro, que dá o
+texto, e blocos de até 5,5 s cortados nas pausas (`media.frases`), que dão o tempo. `repartir`
+alinha as duas palavra a palavra.
 
-**Por quê.** O `gpt-4o-transcribe` erra menos em português falado, mas **não
-devolve marcação de tempo**. O `whisper-1` devolve `segments` com início e fim —
-sem ele não existe legenda sincronizada.
-
-**Consequência.** A legenda `.srt` custa uma segunda passada. Isso é dito ao
-usuário no próprio rótulo do botão, com o valor calculado da duração real, e o
-áudio normalizado fica guardado para que ninguém precise reenviar o arquivo.
-
----
+**Por quê.** A OpenAI desliga `whisper-1` e os `gpt-4o-*-transcribe` em 26/02/2027, e o
+substituto não devolve marcação de tempo. Medido em 8 áudios (27 s a 341 s): a legenda nova fica
+com 99,3% a 100% das palavras do texto de referência; a do `whisper-1` ficava com 90% a 100%.
+Usar só o texto dos blocos dava 81% a 86% em fala sem pausa, por isso o alinhamento.
 
 ## 4. Servidor Bot API próprio
 

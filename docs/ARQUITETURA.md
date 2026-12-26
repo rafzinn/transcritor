@@ -61,7 +61,7 @@ leem, e é por isso que eles continuam funcionando depois de um redeploy:
   "segmentos": [                 // só existe depois que alguém pediu .srt
     { "inicio": 0.0, "fim": 5.84, "texto": "…" }
   ],
-  "modelo": "gpt-4o-transcribe",
+  "modelo": "gpt-transcribe",
   "tokens": { "audio_in": 1220, "text_out": 180 },
   "partes": 1,                   // quantos pedaços o áudio precisou
   "ms": { "baixar": 3500, "ffmpeg": 1300, "openai": 3600 },
