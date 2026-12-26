@@ -296,7 +296,7 @@ Tudo por variável de ambiente, no `stack.yml`:
 |---|---|---|
 | `TG_CHAT_ID` | — (obrigatória) | Único chat autorizado. Qualquer outro é ignorado em silêncio |
 | `MODELO_TRANSCRICAO` | `gpt-4o-transcribe` | Motor padrão. `/modelo` troca em runtime |
-| `MODELO_TEXTO` | `gpt-4.1-mini` | Usado por resumo e Reels |
+| `MODELO_TEXTO` | `gpt-5.6-luna` | Usado por resumo e Reels |
 | `USD_BRL` | `5.40` | Câmbio de referência do relatório |
 | `BLOCO_SEGUNDOS` | `1500` | Fatia o áudio a cada 25 min |
 | `VALIDADE_DIAS` | `14` | Retenção de transcrições e áudios |
